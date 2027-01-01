@@ -1,0 +1,780 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nick’s Life RPG — The Real Life Level-Up System</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    :root { --bg:#090d16; --panel:#111827; --panel2:#0f172a; --line:#1f2937; --accent:#38bdf8; }
+    body { background:var(--bg); color:#e5e7eb; font-family:Inter,system-ui,-apple-system,sans-serif; }
+    .card { background:linear-gradient(180deg,rgba(17,24,39,.95),rgba(15,23,42,.95)); border:1px solid var(--line); border-radius:1rem; }
+    .btn { border-radius:.65rem; font-weight:600; transition:.15s; cursor:pointer; }
+    .btn:active { transform:scale(.98); }
+    .nav-active { background:rgba(56,189,248,.14); color:#7dd3fc; border-color:rgba(56,189,248,.4); }
+    .scroll-thin::-webkit-scrollbar { width:6px; height:6px; }
+    .scroll-thin::-webkit-scrollbar-thumb { background:#334155; border-radius:999px; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <!-- Top Character Bar -->
+  <header class="sticky top-0 z-30 bg-[#090d16]/90 backdrop-blur border-b border-slate-800">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-sky-500/15 border border-sky-400/40 flex items-center justify-center text-sky-300 font-bold">N</div>
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="font-bold text-white tracking-tight">NICK’S LIFE RPG</span>
+            <span id="hdrStage" class="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-sky-300 border border-slate-700">Stage 1</span>
+          </div>
+          <div class="flex items-center gap-3 text-xs text-slate-400 mt-0.5">
+            <span>Lv <strong id="hdrLevel" class="text-white">1</strong>/100</span>
+            <span>XP <strong id="hdrXP" class="text-sky-300">0</strong></span>
+            <span>Streak <strong id="hdrStreak" class="text-amber-300">0d</strong></span>
+          </div>
+        </div>
+      </div>
+      <div class="flex-1 min-w-[180px] max-w-xs">
+        <div class="flex justify-between text-[11px] text-slate-400 mb-1">
+          <span>Level Progress</span>
+          <span id="hdrNext">0 / 150 XP</span>
+        </div>
+        <div class="h-2 rounded-full bg-slate-800 overflow-hidden">
+          <div id="hdrBar" class="h-full bg-sky-400 transition-all duration-300" style="width:0%"></div>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button onclick="openModal('xpModal')" class="btn px-3 py-1.5 text-xs bg-sky-500 text-slate-950 hover:bg-sky-400">+ Log XP</button>
+        <button onclick="openModal('questModal')" class="btn px-3 py-1.5 text-xs bg-slate-800 text-white border border-slate-700 hover:bg-slate-700">+ Quest</button>
+        <button onclick="exportData()" class="btn px-2.5 py-1.5 text-xs bg-slate-900 text-slate-300 border border-slate-700 hover:text-white" title="Export JSON">Export</button>
+        <label class="btn px-2.5 py-1.5 text-xs bg-slate-900 text-slate-300 border border-slate-700 hover:text-white cursor-pointer">
+          Import <input type="file" accept=".json" class="hidden" onchange="importData(event)" />
+        </label>
+      </div>
+    </div>
+    <!-- Navigation -->
+    <nav id="navTabs" class="max-w-7xl mx-auto px-4 pb-2.5 flex gap-1.5 overflow-x-auto scroll-thin text-xs">
+      <button data-tab="dashboard" class="nav-btn btn px-3 py-1.5 border border-slate-800 nav-active">Dashboard</button>
+      <button data-tab="levels" class="nav-btn btn px-3 py-1.5 border border-slate-800 text-slate-300">100 Levels</button>
+      <button data-tab="attributes" class="nav-btn btn px-3 py-1.5 border border-slate-800 text-slate-300">Attributes</button>
+      <button data-tab="quests" class="nav-btn btn px-3 py-1.5 border border-slate-800 text-slate-300">Quests</button>
+      <button data-tab="university" class="nav-btn btn px-3 py-1.5 border border-slate-800 text-slate-300">University</button>
+      <button data-tab="fitness" class="nav-btn btn px-3 py-1.5 border border-slate-800 text-slate-300">Fitness</button>
+      <button data-tab="career" class="nav-btn btn px-3 py-1.5 border border-slate-800 text-slate-300">Career</button>
+      <button data-tab="finance" class="nav-btn btn px-3 py-1.5 border border-slate-800 text-slate-300">Finance</button>
+      <button data-tab="life" class="nav-btn btn px-3 py-1.5 border border-slate-800 text-slate-300">Life & Social</button>
+      <button data-tab="journal" class="nav-btn btn px-3 py-1.5 border border-slate-800 text-slate-300">Journal & Review</button>
+    </nav>
+  </header>
+
+  <!-- Toast Banner -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden px-4 py-2.5 rounded-xl bg-sky-500 text-slate-950 font-semibold text-sm shadow-xl"></div>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 py-6 space-y-6">
+    <!-- DASHBOARD -->
+    <section id="tab-dashboard" class="tab-panel space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div class="card p-5 lg:col-span-2 space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-base font-bold text-white">Daily Briefing</h2>
+            <span id="todayDate" class="text-xs text-slate-400"></span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+            <label class="space-y-1">
+              <span class="text-xs text-slate-400">Most Important Priority</span>
+              <input id="briefPriority" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white" onchange="saveBriefing()" />
+            </label>
+            <label class="space-y-1">
+              <span class="text-xs text-slate-400">Physical Goal</span>
+              <input id="briefPhysical" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white" onchange="saveBriefing()" />
+            </label>
+            <label class="space-y-1">
+              <span class="text-xs text-slate-400">Learning / Career Goal</span>
+              <input id="briefCareer" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white" onchange="saveBriefing()" />
+            </label>
+            <label class="space-y-1">
+              <span class="text-xs text-slate-400">Life / Social Goal</span>
+              <input id="briefLife" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white" onchange="saveBriefing()" />
+            </label>
+          </div>
+        </div>
+        <div class="card p-5 flex flex-col justify-between space-y-3">
+          <div>
+            <div class="text-xs uppercase tracking-wider text-slate-400">XP Cadence</div>
+            <div class="grid grid-cols-3 gap-2 mt-3 text-center">
+              <div class="p-2.5 rounded-xl bg-slate-900 border border-slate-800">
+                <div id="xpToday" class="text-lg font-bold text-sky-300">0</div>
+                <div class="text-[11px] text-slate-400">Today</div>
+              </div>
+              <div class="p-2.5 rounded-xl bg-slate-900 border border-slate-800">
+                <div id="xpWeek" class="text-lg font-bold text-emerald-300">0</div>
+                <div class="text-[11px] text-slate-400">7 Days</div>
+              </div>
+              <div class="p-2.5 rounded-xl bg-slate-900 border border-slate-800">
+                <div id="xpMonth" class="text-lg font-bold text-amber-300">0</div>
+                <div class="text-[11px] text-slate-400">30 Days</div>
+              </div>
+            </div>
+          </div>
+          <div class="text-xs text-slate-400 flex justify-between pt-2 border-t border-slate-800">
+            <span>Current Campaign</span>
+            <span id="dashCampaign" class="text-white font-medium">Foundation (1–10)</span>
+          </div>
+        </div>
+      </div>
+
+      <div id="dashAttrGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3"></div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div class="card p-5 lg:col-span-2">
+          <h3 class="text-sm font-bold text-white mb-3">XP Logged (Last 14 Days)</h3>
+          <canvas id="xpChart" height="120"></canvas>
+        </div>
+        <div class="card p-5 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-bold text-white">Today’s Quests</h3>
+            <button onclick="switchTab('quests')" class="text-xs text-sky-300 hover:underline">All quests</button>
+          </div>
+          <div id="dashQuests" class="space-y-2 max-h-64 overflow-y-auto scroll-thin"></div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="card p-5 space-y-2">
+          <h3 class="text-sm font-bold text-white">Recent Achievements</h3>
+          <div id="dashBadges" class="flex flex-wrap gap-2"></div>
+        </div>
+        <div class="card p-5 space-y-2">
+          <h3 class="text-sm font-bold text-white">Recent Activity Log</h3>
+          <div id="dashLog" class="space-y-1.5 text-xs max-h-40 overflow-y-auto scroll-thin"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 100 LEVELS -->
+    <section id="tab-levels" class="tab-panel hidden space-y-4">
+      <div class="card p-4 flex flex-wrap items-center gap-3 justify-between">
+        <div>
+          <h2 class="text-lg font-bold text-white">100-Level Progression System</h2>
+          <p class="text-xs text-slate-400">10 stages • Repeat or pause any level • Evidence notes saved locally</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <select id="stageFilter" onchange="renderLevels()" class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-white"></select>
+          <select id="lvlAttrFilter" onchange="renderLevels()" class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-white">
+            <option value="ALL">All Attributes</option>
+            <option>Physical</option><option>Intelligence</option><option>Technology</option>
+            <option>Presentation</option><option>Financial</option><option>Life</option>
+          </select>
+          <input id="lvlSearch" oninput="renderLevels()" placeholder="Search level..." class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-white" />
+        </div>
+      </div>
+      <div id="levelsList" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+    </section>
+
+    <!-- ATTRIBUTES -->
+    <section id="tab-attributes" class="tab-panel hidden space-y-4">
+      <div id="attrDetailGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+    </section>
+
+    <!-- QUESTS -->
+    <section id="tab-quests" class="tab-panel hidden space-y-4">
+      <div class="card p-4 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap gap-1.5" id="questFilters">
+          <button data-qfilter="ALL" class="qfilter btn px-3 py-1.5 text-xs bg-sky-500/20 text-sky-300 border border-sky-400/40">All</button>
+          <button data-qfilter="Daily" class="qfilter btn px-3 py-1.5 text-xs bg-slate-900 text-slate-300 border border-slate-700">Daily</button>
+          <button data-qfilter="Weekly" class="qfilter btn px-3 py-1.5 text-xs bg-slate-900 text-slate-300 border border-slate-700">Weekly</button>
+          <button data-qfilter="Monthly" class="qfilter btn px-3 py-1.5 text-xs bg-slate-900 text-slate-300 border border-slate-700">Monthly</button>
+          <button data-qfilter="Boss" class="qfilter btn px-3 py-1.5 text-xs bg-slate-900 text-slate-300 border border-slate-700">Boss Battles</button>
+          <button data-qfilter="Side" class="qfilter btn px-3 py-1.5 text-xs bg-slate-900 text-slate-300 border border-slate-700">Side Quests</button>
+        </div>
+        <button onclick="openModal('questModal')" class="btn px-3 py-1.5 text-xs bg-sky-500 text-slate-950">+ New Quest</button>
+      </div>
+      <div id="questList" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+    </section>
+
+    <!-- UNIVERSITY -->
+    <section id="tab-university" class="tab-panel hidden space-y-4">
+      <div class="card p-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-lg font-bold text-white">Personal University</h2>
+          <p class="text-xs text-slate-400">Interactive lessons, practical exercises, and quizzes with XP rewards</p>
+        </div>
+        <div id="uniTrackTabs" class="flex flex-wrap gap-1.5"></div>
+      </div>
+      <div id="uniCourses" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+    </section>
+
+    <!-- FITNESS -->
+    <section id="tab-fitness" class="tab-panel hidden space-y-4">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div class="card p-5 space-y-3">
+          <h2 class="text-base font-bold text-white">Body & Recovery Profile</h2>
+          <div class="text-xs text-slate-400">Male • 27 • 5'9" • Start 240 lb → Goal 180 lb</div>
+          <div class="grid grid-cols-2 gap-2 text-xs">
+            <label class="space-y-1"><span class="text-slate-400">Weight (lb)</span><input id="fitWeight" type="number" step="0.1" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white" /></label>
+            <label class="space-y-1"><span class="text-slate-400">Steps</span><input id="fitSteps" type="number" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white" /></label>
+            <label class="space-y-1"><span class="text-slate-400">Protein (g)</span><input id="fitProtein" type="number" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white" /></label>
+            <label class="space-y-1"><span class="text-slate-400">Sleep (hrs)</span><input id="fitSleep" type="number" step="0.5" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white" /></label>
+          </div>
+          <button onclick="logFitnessCheckin()" class="btn w-full py-2 text-xs bg-sky-500 text-slate-950">Save Check-In (+15 XP)</button>
+        </div>
+        <div class="card p-5 lg:col-span-2">
+          <h3 class="text-sm font-bold text-white mb-2">Weight Trend vs. 180 lb Goal</h3>
+          <canvas id="weightChart" height="120"></canvas>
+        </div>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="card p-5 space-y-2 text-sm">
+          <h3 class="font-bold text-white">Shift-Work Friendly 3-Day Strength Split</h3>
+          <p class="text-xs text-slate-400">Designed around Costco food-court/warehouse shifts and recovery.</p>
+          <ul class="space-y-1.5 text-xs text-slate-300 list-disc pl-4">
+            <li><strong>Day A (Push & Core):</strong> Incline DB press, overhead press, cable triceps, planks.</li>
+            <li><strong>Day B (Pull & Posterior):</strong> Lat pulldown/rows, Romanian deadlifts, hammer curls, face pulls.</li>
+            <li><strong>Day C (Legs & Mobility):</strong> Goblet squats/leg press, hamstring curls, calf raises, hip mobility.</li>
+          </ul>
+        </div>
+        <div class="card p-5 space-y-2 text-sm">
+          <h3 class="font-bold text-white">High-Protein Canadian Meal Ideas</h3>
+          <ul class="space-y-1.5 text-xs text-slate-300 list-disc pl-4">
+            <li><strong>Slow-Cooker Salsa Chicken Bowls:</strong> Chicken breast, salsa, black beans, Greek yogurt (~48g protein).</li>
+            <li><strong>Lean Beef Stir-Fry:</strong> Extra-lean ground beef, broccoli, peppers, low-sodium soy (~42g protein).</li>
+            <li><strong>Takeout-Style Crispy Rice Bowls:</strong> Air-fried chicken thighs, cucumber, light spicy mayo (~40g protein).</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- CAREER -->
+    <section id="tab-career" class="tab-panel hidden space-y-4">
+      <div class="card p-5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-lg font-bold text-white">Weekday Tech & Product Career Tracker</h2>
+            <p class="text-xs text-slate-400">Target roles: QA Analyst, Software Tester, UAT Analyst, BSA, Product Ops, UX/Product Designer, Data Analyst</p>
+          </div>
+          <div class="flex gap-2">
+            <input id="jobRole" placeholder="Role / Company" class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-white" />
+            <select id="jobStatus" class="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-white">
+              <option>Applied</option><option>Interviewing</option><option>Portfolio Prep</option><option>Offer</option>
+            </select>
+            <button onclick="addJob()" class="btn px-3 py-1.5 text-xs bg-sky-500 text-slate-950">Add (+20 XP)</button>
+          </div>
+        </div>
+        <div id="jobList" class="space-y-2 text-xs"></div>
+      </div>
+    </section>
+
+    <!-- FINANCE -->
+    <section id="tab-finance" class="tab-panel hidden space-y-4">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div class="card p-5 lg:col-span-2 space-y-3">
+          <h2 class="text-lg font-bold text-white">Personal Finance Dashboard (CAD)</h2>
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
+            <label class="space-y-1"><span class="text-slate-400">Monthly Income</span><input id="finIncome" type="number" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white" onchange="saveFinance()" /></label>
+            <label class="space-y-1"><span class="text-slate-400">Monthly Expenses</span><input id="finExpenses" type="number" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white" onchange="saveFinance()" /></label>
+            <label class="space-y-1"><span class="text-slate-400">Cash / Emergency</span><input id="finCash" type="number" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white" onchange="saveFinance()" /></label>
+            <label class="space-y-1"><span class="text-slate-400">Investments (TFSA/RRSP/FHSA)</span><input id="finInvest" type="number" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white" onchange="saveFinance()" /></label>
+            <label class="space-y-1"><span class="text-slate-400">Debt</span><input id="finDebt" type="number" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white" onchange="saveFinance()" /></label>
+            <label class="space-y-1"><span class="text-slate-400">Side Income</span><input id="finSide" type="number" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white" onchange="saveFinance()" /></label>
+          </div>
+          <div class="grid grid-cols-3 gap-3 pt-2 text-center">
+            <div class="p-3 rounded-xl bg-slate-900 border border-slate-800"><div id="finNetWorth" class="text-base font-bold text-emerald-300">$0</div><div class="text-[11px] text-slate-400">Net Worth</div></div>
+            <div class="p-3 rounded-xl bg-slate-900 border border-slate-800"><div id="finCashflow" class="text-base font-bold text-sky-300">$0</div><div class="text-[11px] text-slate-400">Monthly Surplus</div></div>
+            <div class="p-3 rounded-xl bg-slate-900 border border-slate-800"><div id="finRunway" class="text-base font-bold text-amber-300">0.0 mo</div><div class="text-[11px] text-slate-400">Emergency Runway</div></div>
+          </div>
+        </div>
+        <div class="card p-5 space-y-2 text-xs text-slate-300">
+          <h3 class="text-sm font-bold text-white">Canadian Registered Accounts</h3>
+          <p><strong>TFSA:</strong> Tax-free growth & withdrawals; flexible emergency + investing bucket.</p>
+          <p><strong>FHSA:</strong> Tax-deductible contributions & tax-free first-home withdrawal (if eligible).</p>
+          <p><strong>RRSP:</strong> Tax deduction now; strong for higher brackets or employer match.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- LIFE & SOCIAL -->
+    <section id="tab-life" class="tab-panel hidden space-y-4">
+      <div class="card p-5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-lg font-bold text-white">Comfort-Zone Challenge Generator</h2>
+            <p class="text-xs text-slate-400">Build friendships, experiences, hobbies, and confidence outside work.</p>
+          </div>
+          <button onclick="generateChallenge()" class="btn px-4 py-2 text-xs bg-sky-500 text-slate-950">Generate Challenge</button>
+        </div>
+        <div id="challengeBox" class="p-4 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-between gap-3">
+          <span id="challengeText" class="text-sm text-white">Click “Generate Challenge” for a social or life quest.</span>
+          <button onclick="sendChallengeToQuests()" class="btn px-3 py-1.5 text-xs bg-emerald-400 text-slate-950 shrink-0">Add to Quests</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- JOURNAL & WEEKLY REVIEW -->
+    <section id="tab-journal" class="tab-panel hidden space-y-4">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="card p-5 space-y-3">
+          <h2 class="text-base font-bold text-white">Daily Journal</h2>
+          <textarea id="journalInput" rows="5" placeholder="Wins, gratitude, lessons learned..." class="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-sm text-white"></textarea>
+          <button onclick="saveJournal()" class="btn px-4 py-2 text-xs bg-sky-500 text-slate-950">Save Entry (+10 XP)</button>
+          <div id="journalEntries" class="space-y-2 max-h-60 overflow-y-auto scroll-thin text-xs"></div>
+        </div>
+        <div class="card p-5 space-y-2.5">
+          <h2 class="text-base font-bold text-white">Weekly Review (8 Questions)</h2>
+          <div id="reviewQuestions" class="space-y-2 text-xs"></div>
+          <button onclick="saveWeeklyReview()" class="btn w-full py-2 text-xs bg-emerald-400 text-slate-950">Complete Weekly Review (+30 XP)</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- XP Modal -->
+  <div id="xpModal" class="fixed inset-0 z-50 hidden bg-black/70 items-center justify-center p-4">
+    <div class="card w-full max-w-md p-5 space-y-3">
+      <div class="flex justify-between items-center"><h3 class="font-bold text-white">Log XP</h3><button onclick="closeModal('xpModal')" class="text-slate-400">✕</button></div>
+      <div class="grid grid-cols-2 gap-1.5" id="xpPresets"></div>
+      <div class="grid grid-cols-2 gap-2 text-xs">
+        <input id="xpLabel" placeholder="Activity label" class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white" />
+        <input id="xpAmount" type="number" value="20" class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white" />
+      </div>
+      <select id="xpAttr" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white">
+        <option>Physical</option><option>Intelligence</option><option>Technology</option>
+        <option>Presentation</option><option>Financial</option><option>Life</option>
+      </select>
+      <button onclick="submitCustomXP()" class="btn w-full py-2 text-xs bg-sky-500 text-slate-950">Award XP</button>
+    </div>
+  </div>
+
+  <!-- Quest Modal -->
+  <div id="questModal" class="fixed inset-0 z-50 hidden bg-black/70 items-center justify-center p-4">
+    <div class="card w-full max-w-md p-5 space-y-3">
+      <div class="flex justify-between items-center"><h3 class="font-bold text-white">Create Quest</h3><button onclick="closeModal('questModal')" class="text-slate-400">✕</button></div>
+      <input id="qTitle" placeholder="Quest title" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white" />
+      <div class="grid grid-cols-3 gap-2 text-xs">
+        <select id="qType" class="bg-slate-900 border border-slate-700 rounded-lg px-2 py-2 text-white"><option>Daily</option><option>Weekly</option><option>Monthly</option><option>Boss</option><option>Side</option></select>
+        <select id="qAttr" class="bg-slate-900 border border-slate-700 rounded-lg px-2 py-2 text-white"><option>Physical</option><option>Intelligence</option><option>Technology</option><option>Presentation</option><option>Financial</option><option>Life</option></select>
+        <input id="qXP" type="number" value="25" class="bg-slate-900 border border-slate-700 rounded-lg px-2 py-2 text-white" />
+      </div>
+      <button onclick="createQuest()" class="btn w-full py-2 text-xs bg-sky-500 text-slate-950">Save Quest</button>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'nicks_life_rpg_v1';
+    const ATTRS = ['Physical','Intelligence','Technology','Presentation','Financial','Life'];
+    const STAGES = [
+      'Foundation','Consistency','Development','Building','Momentum',
+      'Competence','Independence','Mastery','Integration','Well-Rounded'
+    ];
+    const XP_PRESETS = [
+      ['Strength workout',30,'Physical'],['Cardio or mobility',15,'Physical'],['Meal prep',15,'Physical'],
+      ['30m learning',15,'Intelligence'],['Reading 20m',10,'Intelligence'],['Tech milestone',40,'Technology'],
+      ['Career session',25,'Career' in ATTRS ? 'Financial' : 'Financial'],['Job application',20,'Financial'],
+      ['Social challenge',20,'Life'],['New experience',25,'Life'],['Avoided task done',25,'Intelligence'],['Weekly review',30,'Life']
+    ];
+    const REVIEW_QS = [
+      'What went well?','What did I accomplish?','What did I avoid?','What did I learn?',
+      'How was my physical health?','How was my social life?','What should I improve?','What is next week’s main priority?'
+    ];
+    const CHALLENGES = [
+      'Start a friendly 2-minute conversation with someone new this week.',
+      'Try one new café, trail, or neighbourhood in Waterloo Region.',
+      'Cook a recipe from scratch for yourself or a friend.',
+      'Attend a local meetup, sports game, or community event solo.',
+      'Send a check-in text to an old friend you haven’t talked to in months.'
+    ];
+
+    function defaultState() {
+      const levels = Array.from({ length: 100 }, (_, i) => {
+        const lvl = i + 1;
+        const stageIdx = Math.floor(i / 10);
+        const attr = ATTRS[i % ATTRS.length];
+        return {
+          level: lvl,
+          stage: STAGES[stageIdx],
+          title: `${STAGES[stageIdx]} Milestone ${lvl}`,
+          objective: `Build measurable ${attr.toLowerCase()} consistency at Level ${lvl}.`,
+          xpReward: 75 + lvl * 10,
+          attr,
+          status: 'active', // active | paused | repeat | completed
+          repeats: 0,
+          notes: ''
+        };
+      });
+      return {
+        xp: 0,
+        streak: 0,
+        lastActiveDate: null,
+        attrs: Object.fromEntries(ATTRS.map(a => [a, 10])),
+        briefing: {
+          priority: 'Ship portfolio polish + log 1 QA/dev block',
+          physical: '8,000+ steps & hit protein target',
+          career: 'Review 1 weekday role & update resume bullet',
+          life: 'Reach out to a friend or plan weekend outing'
+        },
+        quests: [
+          { id: 1, title: 'Strength or Mobility Session', type: 'Daily', attr: 'Physical', xp: 30, done: false },
+          { id: 2, title: '30m Technical / QA Study', type: 'Daily', attr: 'Technology', xp: 15, done: false },
+          { id: 3, title: 'Batch Prep High-Protein Meals', type: 'Weekly', attr: 'Physical', xp: 25, done: false },
+          { id: 4, title: 'Land First Weekday Tech Interview', type: 'Boss', attr: 'Financial', xp: 150, done: false }
+        ],
+        levels,
+        xpLog: [],
+        journal: [],
+        jobs: [],
+        fitness: { weight: 240, steps: 0, protein: 0, sleep: 7, history: [{ date: 'Start', weight: 240 }] },
+        finance: { income: 0, expenses: 0, cash: 0, invest: 0, debt: 0, side: 0 },
+        currentChallenge: CHALLENGES[0]
+      };
+    }
+
+    let state = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null') || defaultState();
+    let activeQuestFilter = 'ALL';
+    let activeUniTrack = 'General Knowledge';
+    let xpChartInstance = null, weightChartInstance = null;
+
+    function save() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      renderAll();
+    }
+    function toast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(window._t);
+      window._t = setTimeout(() => el.classList.add('hidden'), 2400);
+    }
+    function openModal(id) { const m = document.getElementById(id); m.classList.remove('hidden'); m.classList.add('flex'); }
+    function closeModal(id) { const m = document.getElementById(id); m.classList.add('hidden'); m.classList.remove('flex'); }
+
+    function calcLevel(xp) {
+      let lvl = 1, needed = 150, rem = xp;
+      while (lvl < 100 && rem >= needed) { rem -= needed; lvl++; needed = Math.round(needed * 1.06); }
+      return { lvl, rem, needed };
+    }
+
+    function awardXP(amount, label, attr = 'Life') {
+      const today = new Date().toISOString().slice(0, 10);
+      if (state.lastActiveDate !== today) {
+        state.streak = state.lastActiveDate ? state.streak + 1 : 1;
+        state.lastActiveDate = today;
+      }
+      const before = calcLevel(state.xp).lvl;
+      state.xp += Number(amount);
+      state.attrs[attr] = Math.min(100, (state.attrs[attr] || 0) + Math.max(1, Math.round(amount / 15)));
+      state.xpLog.unshift({ date: today, label, xp: Number(amount), attr });
+      state.xpLog = state.xpLog.slice(0, 200);
+      const after = calcLevel(state.xp).lvl;
+      save();
+      toast(after > before ? `LEVEL UP! Lv ${after} (+${amount} XP)` : `+${amount} XP — ${label}`);
+    }
+
+    // Navigation
+    document.querySelectorAll('.nav-btn').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+    function switchTab(tab) {
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('nav-active', b.dataset.tab === tab));
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('hidden', p.id !== 'tab-' + tab));
+      if (tab === 'dashboard' || tab === 'fitness') renderCharts();
+    }
+
+    // Briefing & XP Presets
+    function saveBriefing() {
+      state.briefing = {
+        priority: briefPriority.value,
+        physical: briefPhysical.value,
+        career: briefCareer.value,
+        life: briefLife.value
+      };
+      save();
+    }
+    function submitCustomXP() {
+      awardXP(xpAmount.value || 10, xpLabel.value || 'Custom Activity', xpAttr.value);
+      closeModal('xpModal');
+    }
+
+    // Quests
+    document.querySelectorAll('.qfilter').forEach(b => b.addEventListener('click', () => {
+      activeQuestFilter = b.dataset.qfilter;
+      document.querySelectorAll('.qfilter').forEach(x => x.classList.toggle('bg-sky-500/20', x === b));
+      renderQuests();
+    }));
+    function createQuest() {
+      if (!qTitle.value.trim()) return;
+      state.quests.unshift({ id: Date.now(), title: qTitle.value.trim(), type: qType.value, attr: qAttr.value, xp: Number(qXP.value) || 20, done: false });
+      qTitle.value = '';
+      closeModal('questModal');
+      save();
+    }
+    function toggleQuest(id) {
+      const q = state.quests.find(x => x.id === id);
+      if (!q) return;
+      q.done = !q.done;
+      if (q.done) awardXP(q.xp, q.title, q.attr);
+      else save();
+    }
+    function deleteQuest(id) { state.quests = state.quests.filter(x => x.id !== id); save(); }
+
+    // Levels
+    function setLevelStatus(lvl, status) {
+      const item = state.levels[lvl - 1];
+      if (!item) return;
+      if (status === 'completed' && item.status !== 'completed') {
+        item.status = 'completed';
+        awardXP(item.xpReward, `Level ${lvl} Complete`, item.attr);
+      } else if (status === 'repeat') {
+        item.repeats += 1;
+        item.status = 'active';
+        awardXP(Math.round(item.xpReward * 0.5), `Level ${lvl} Repeated`, item.attr);
+      } else {
+        item.status = status;
+        save();
+      }
+    }
+
+    // Fitness, Career, Finance, Life, Journal
+    function logFitnessCheckin() {
+      const w = Number(fitWeight.value) || state.fitness.weight;
+      state.fitness = {
+        weight: w,
+        steps: Number(fitSteps.value) || 0,
+        protein: Number(fitProtein.value) || 0,
+        sleep: Number(fitSleep.value) || 7,
+        history: [...state.fitness.history.slice(-19), { date: new Date().toISOString().slice(5, 10), weight: w }]
+      };
+      awardXP(15, 'Fitness Check-In', 'Physical');
+    }
+    function addJob() {
+      if (!jobRole.value.trim()) return;
+      state.jobs.unshift({ role: jobRole.value.trim(), status: jobStatus.value, date: new Date().toISOString().slice(0, 10) });
+      jobRole.value = '';
+      awardXP(20, 'Job Application Logged', 'Financial');
+    }
+    function saveFinance() {
+      state.finance = {
+        income: Number(finIncome.value) || 0, expenses: Number(finExpenses.value) || 0,
+        cash: Number(finCash.value) || 0, invest: Number(finInvest.value) || 0,
+        debt: Number(finDebt.value) || 0, side: Number(finSide.value) || 0
+      };
+      save();
+    }
+    function generateChallenge() {
+      state.currentChallenge = CHALLENGES[Math.floor(Math.random() * CHALLENGES.length)];
+      save();
+    }
+    function sendChallengeToQuests() {
+      state.quests.unshift({ id: Date.now(), title: state.currentChallenge, type: 'Side', attr: 'Life', xp: 25, done: false });
+      save();
+      toast('Challenge added to Quests');
+    }
+    function saveJournal() {
+      if (!journalInput.value.trim()) return;
+      state.journal.unshift({ date: new Date().toLocaleString(), text: journalInput.value.trim() });
+      journalInput.value = '';
+      awardXP(10, 'Daily Journal Entry', 'Intelligence');
+    }
+    function saveWeeklyReview() {
+      const answers = [...document.querySelectorAll('.rev-q')].map(i => i.value.trim()).filter(Boolean);
+      state.journal.unshift({ date: 'Weekly Review', text: answers.join(' • ') || 'Completed weekly review.' });
+      awardXP(30, 'Weekly Review', 'Life');
+    }
+
+    // Export / Import
+    function exportData() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `nicks-life-rpg-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+    }
+    function importData(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const r = new FileReader();
+      r.onload = () => { try { state = JSON.parse(r.result); save(); toast('Backup imported'); } catch { toast('Invalid JSON'); } };
+      r.readAsText(file);
+    }
+
+    // Renderers
+    function renderAll() {
+      const { lvl, rem, needed } = calcLevel(state.xp);
+      const stageIdx = Math.min(9, Math.floor((lvl - 1) / 10));
+      hdrLevel.textContent = lvl;
+      hdrStage.textContent = `Stage ${stageIdx + 1} • ${STAGES[stageIdx]}`;
+      hdrXP.textContent = state.xp;
+      hdrStreak.textContent = `${state.streak}d`;
+      hdrNext.textContent = `${rem} / ${needed} XP`;
+      hdrBar.style.width = `${Math.min(100, (rem / needed) * 100)}%`;
+      dashCampaign.textContent = `${STAGES[stageIdx]} (${stageIdx * 10 + 1}–${(stageIdx + 1) * 10})`;
+      todayDate.textContent = new Date().toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+
+      briefPriority.value = state.briefing.priority;
+      briefPhysical.value = state.briefing.physical;
+      briefCareer.value = state.briefing.career;
+      briefLife.value = state.briefing.life;
+
+      const now = Date.now(), day = 86400000, todayStr = new Date().toISOString().slice(0, 10);
+      xpToday.textContent = state.xpLog.filter(x => x.date === todayStr).reduce((s, x) => s + x.xp, 0);
+      xpWeek.textContent = state.xpLog.filter(x => (now - new Date(x.date).getTime()) < 7 * day).reduce((s, x) => s + x.xp, 0);
+      xpMonth.textContent = state.xpLog.filter(x => (now - new Date(x.date).getTime()) < 30 * day).reduce((s, x) => s + x.xp, 0);
+
+      dashAttrGrid.innerHTML = ATTRS.map(a => `
+        <div class="card p-3.5">
+          <div class="text-xs text-slate-400">${a}</div>
+          <div class="text-xl font-bold text-white mt-0.5">${state.attrs[a] || 0}</div>
+          <div class="h-1.5 rounded-full bg-slate-800 mt-2 overflow-hidden"><div class="h-full bg-sky-400" style="width:${state.attrs[a] || 0}%"></div></div>
+        </div>`).join('');
+
+      dashQuests.innerHTML = state.quests.slice(0, 5).map(q => `
+        <div class="flex items-center justify-between gap-2 p-2 rounded-lg bg-slate-900 border border-slate-800 text-xs">
+          <button onclick="toggleQuest(${q.id})" class="flex items-center gap-2 text-left">
+            <input type="checkbox" ${q.done ? 'checked' : ''} class="pointer-events-none" />
+            <span class="${q.done ? 'line-through text-slate-500' : 'text-white'}">${q.title}</span>
+          </button>
+          <span class="text-sky-300 font-semibold">+${q.xp}</span>
+        </div>`).join('');
+
+      const badges = [
+        state.xp >= 100 && 'First 100 XP',
+        state.streak >= 3 && '3-Day Streak',
+        state.quests.some(q => q.done) && 'Quest Slayer',
+        state.levels.some(l => l.status === 'completed') && 'Level Breaker'
+      ].filter(Boolean);
+      dashBadges.innerHTML = badges.length ? badges.map(b => `<span class="px-2.5 py-1 rounded-full text-xs bg-amber-500/15 text-amber-300 border border-amber-400/30">${b}</span>`).join('') : '<span class="text-xs text-slate-500">Complete quests or levels to unlock badges.</span>';
+
+      dashLog.innerHTML = state.xpLog.slice(0, 8).map(x => `<div class="flex justify-between text-slate-300"><span>${x.label}</span><span class="text-sky-300">+${x.xp} XP</span></div>`).join('') || '<div class="text-slate-500">No XP logged yet.</div>';
+
+      // Presets
+      xpPresets.innerHTML = XP_PRESETS.map(([l, x, a]) => `<button onclick="awardXP(${x},'${l}','${a}');closeModal('xpModal')" class="btn p-2 text-left text-xs bg-slate-900 border border-slate-800 hover:border-sky-400 text-slate-200">${l} <span class="text-sky-300">+${x}</span></button>`).join('');
+
+      // Attributes tab
+      attrDetailGrid.innerHTML = ATTRS.map(a => `
+        <div class="card p-4 space-y-2">
+          <div class="flex justify-between"><h3 class="font-bold text-white">${a}</h3><span class="text-sky-300 font-bold">${state.attrs[a]}/100</span></div>
+          <div class="h-2 rounded-full bg-slate-800 overflow-hidden"><div class="h-full bg-sky-400" style="width:${state.attrs[a]}%"></div></div>
+          <button onclick="awardXP(15,'${a} Practice','${a}')" class="btn px-3 py-1.5 text-xs bg-slate-800 text-white hover:bg-slate-700">+15 XP Practice</button>
+        </div>`).join('');
+
+      renderQuests();
+      renderLevels();
+      renderUniversity();
+      renderFitnessFinanceCareer();
+      renderJournal();
+      renderCharts();
+    }
+
+    function renderQuests() {
+      const list = state.quests.filter(q => activeQuestFilter === 'ALL' || q.type === activeQuestFilter);
+      questList.innerHTML = list.map(q => `
+        <div class="card p-4 flex items-center justify-between gap-3">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="text-[11px] px-2 py-0.5 rounded bg-slate-800 text-sky-300">${q.type}</span>
+              <span class="text-[11px] text-slate-400">${q.attr} • +${q.xp} XP</span>
+            </div>
+            <div class="font-semibold text-sm mt-1 ${q.done ? 'line-through text-slate-500' : 'text-white'}">${q.title}</div>
+          </div>
+          <div class="flex gap-1.5">
+            <button onclick="toggleQuest(${q.id})" class="btn px-3 py-1.5 text-xs ${q.done ? 'bg-slate-800 text-slate-300' : 'bg-emerald-400 text-slate-950'}">${q.done ? 'Undo' : 'Done'}</button>
+            <button onclick="deleteQuest(${q.id})" class="btn px-2.5 py-1.5 text-xs bg-rose-500/15 text-rose-300">✕</button>
+          </div>
+        </div>`).join('');
+    }
+
+    function renderLevels() {
+      if (!stageFilter.options.length) {
+        stageFilter.innerHTML = '<option value="ALL">All Stages</option>' + STAGES.map((s, i) => `<option value="${i + 1}">Stage ${i + 1}: ${s}</option>`).join('');
+      }
+      const sf = stageFilter.value, af = lvlAttrFilter.value, q = (lvlSearch.value || '').toLowerCase();
+      const filtered = state.levels.filter(l => {
+        const st = Math.ceil(l.level / 10);
+        return (sf === 'ALL' || String(st) === sf) && (af === 'ALL' || l.attr === af) && (!q || l.title.toLowerCase().includes(q) || l.objective.toLowerCase().includes(q));
+      });
+      levelsList.innerHTML = filtered.slice(0, 40).map(l => `
+        <div class="card p-4 space-y-2">
+          <div class="flex items-center justify-between text-xs">
+            <span class="font-bold text-sky-300">Level ${l.level} • ${l.stage}</span>
+            <span class="text-slate-400">${l.attr} • +${l.xpReward} XP</span>
+          </div>
+          <div class="font-semibold text-white text-sm">${l.title}</div>
+          <div class="text-xs text-slate-400">${l.objective}</div>
+          <div class="flex flex-wrap gap-1.5 pt-1">
+            <button onclick="setLevelStatus(${l.level},'completed')" class="btn px-2.5 py-1 text-[11px] ${l.status === 'completed' ? 'bg-emerald-400 text-slate-950' : 'bg-slate-800 text-white'}">${l.status === 'completed' ? 'Completed ✓' : 'Complete'}</button>
+            <button onclick="setLevelStatus(${l.level},'paused')" class="btn px-2.5 py-1 text-[11px] ${l.status === 'paused' ? 'bg-amber-400 text-slate-950' : 'bg-slate-800 text-slate-300'}">Pause</button>
+            <button onclick="setLevelStatus(${l.level},'repeat')" class="btn px-2.5 py-1 text-[11px] bg-slate-800 text-sky-300">Repeat (${l.repeats})</button>
+          </div>
+        </div>`).join('');
+    }
+
+    function renderUniversity() {
+      const tracks = ['General Knowledge','Technology & AI','Career','Life Skills','Sports','Hobbies'];
+      uniTrackTabs.innerHTML = tracks.map(t => `<button onclick="activeUniTrack='${t}';renderUniversity()" class="btn px-3 py-1.5 text-xs ${activeUniTrack === t ? 'bg-sky-500 text-slate-950' : 'bg-slate-900 text-slate-300 border border-slate-700'}">${t}</button>`).join('');
+      const lessons = {
+        'General Knowledge': ['Canadian Confederation & Civic Institutions','Geopolitics & Economic Trade Basics'],
+        'Technology & AI': ['Prompt Engineering & Evaluation Loops','SQL Joins, QA Test Cases & APIs'],
+        'Career': ['Translating Retail/Ops to Product & QA','STAR Interview Stories & Portfolio Proof'],
+        'Life Skills': ['High-Protein Meal Prep & Budgeting','Car Maintenance & Preventive Checks'],
+        'Sports': ['Expected Goals, Salary Caps & Draft Value','Scouting Reports & Tactical Film'],
+        'Hobbies': ['Harmonica & Guitar Chord Progressions','Street Photography & Composition']
+      }[activeUniTrack] || [];
+      uniCourses.innerHTML = lessons.map(title => `
+        <div class="card p-4 space-y-2">
+          <div class="text-xs text-sky-300">${activeUniTrack} • Beginner → Advanced</div>
+          <div class="font-bold text-white">${title}</div>
+          <p class="text-xs text-slate-400">Exercise: Summarize the core framework in 3 bullet points and apply it once this week.</p>
+          <button onclick="awardXP(25,'Lesson: ${title}','Intelligence')" class="btn px-3 py-1.5 text-xs bg-sky-500 text-slate-950">Complete Module (+25 XP)</button>
+        </div>`).join('');
+    }
+
+    function renderFitnessFinanceCareer() {
+      fitWeight.value = state.fitness.weight; fitSteps.value = state.fitness.steps; fitProtein.value = state.fitness.protein; fitSleep.value = state.fitness.sleep;
+      jobList.innerHTML = state.jobs.map(j => `<div class="flex justify-between p-2 rounded-lg bg-slate-900 border border-slate-800"><span>${j.role}</span><span class="text-sky-300">${j.status} • ${j.date}</span></div>`).join('') || '<div class="text-slate-500">No applications logged yet.</div>';
+      const f = state.finance;
+      finIncome.value = f.income; finExpenses.value = f.expenses; finCash.value = f.cash; finInvest.value = f.invest; finDebt.value = f.debt; finSide.value = f.side;
+      finNetWorth.textContent = `$${(f.cash + f.invest - f.debt).toLocaleString()}`;
+      const surplus = f.income + f.side - f.expenses;
+      finCashflow.textContent = `${surplus >= 0 ? '+' : ''}$${surplus.toLocaleString()}`;
+      finRunway.textContent = f.expenses > 0 ? `${(f.cash / f.expenses).toFixed(1)} mo` : '0.0 mo';
+      challengeText.textContent = state.currentChallenge;
+    }
+
+    function renderJournal() {
+      if (!reviewQuestions.children.length) {
+        reviewQuestions.innerHTML = REVIEW_QS.map(q => `<label class="block space-y-1"><span class="text-slate-400">${q}</span><input class="rev-q w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-white" /></label>`).join('');
+      }
+      journalEntries.innerHTML = state.journal.map(e => `<div class="p-2.5 rounded-lg bg-slate-900 border border-slate-800"><div class="text-[11px] text-slate-400">${e.date}</div><div class="text-slate-200 mt-0.5">${e.text}</div></div>`).join('');
+    }
+
+    function renderCharts() {
+      const days = Array.from({ length: 14 }, (_, i) => {
+        const d = new Date(Date.now() - (13 - i) * 86400000).toISOString().slice(0, 10);
+        return { label: d.slice(5), val: state.xpLog.filter(x => x.date === d).reduce((s, x) => s + x.xp, 0) };
+      });
+      if (xpChartInstance) xpChartInstance.destroy();
+      xpChartInstance = new Chart(xpChart, {
+        type: 'bar',
+        data: { labels: days.map(d => d.label), datasets: [{ label: 'XP', data: days.map(d => d.val), backgroundColor: '#38bdf8', borderRadius: 6 }] },
+        options: { plugins: { legend: { display: false } }, scales: { x: { ticks: { color: '#94a3b8' } }, y: { ticks: { color: '#94a3b8' }, beginAtZero: true } } }
+      });
+
+      if (weightChartInstance) weightChartInstance.destroy();
+      weightChartInstance = new Chart(weightChart, {
+        type: 'line',
+        data: {
+          labels: state.fitness.history.map(h => h.date),
+          datasets: [
+            { label: 'Weight (lb)', data: state.fitness.history.map(h => h.weight), borderColor: '#34d399', tension: 0.25 },
+            { label: 'Goal (180 lb)', data: state.fitness.history.map(() => 180), borderColor: '#38bdf8', borderDash: [5, 5] }
+          ]
+        },
+        options: { scales: { x: { ticks: { color: '#94a3b8' } }, y: { ticks: { color: '#94a3b8' } } } }
+      });
+    }
+
+    renderAll();
+  </script>
+</body>
+</html>
